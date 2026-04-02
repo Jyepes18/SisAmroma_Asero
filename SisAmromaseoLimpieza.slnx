@@ -1,3 +1,8 @@
 <Solution>
+  <Project Path="Auth/Auth.csproj" />
+  <Project Path="Conexion/Conexion.csproj" Id="7bfcaada-d9d1-482e-b713-11c36adc9832" />
+  <Project Path="Interfaces/Interfaces.csproj" />
+  <Project Path="Models/Models.csproj" />
+  <Project Path="Services/Services.csproj" />
   <Project Path="SisAmromaseoLimpieza/SisAmromaseoLimpieza.csproj" />
 </Solution>
