@@ -1,18 +1,21 @@
+using Conexion;
 using Interfaces;
+using Models;
 using Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
+builder.Services.Configure<AromaseoClient>(builder.Configuration.GetSection("AromaseoClient"));
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 🔹 Tus servicios
+builder.Services.AddScoped<IAromaseoLimpiezClient, AromaseoLimpiezClient>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 
 var app = builder.Build();
 
-// 🔹 Swagger en desarrollo
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

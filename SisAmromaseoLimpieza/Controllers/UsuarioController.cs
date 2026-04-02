@@ -1,5 +1,6 @@
 ﻿using Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Models.Usuarios;
 
 namespace SisAmromaseoLimpieza.Controllers
 {
@@ -19,6 +20,22 @@ namespace SisAmromaseoLimpieza.Controllers
         public async Task<IActionResult> ObtenerUsuario([FromRoute] int usuarioId)
         {
             var result = await _usuarioService.ObtenerUsuarioId(usuarioId);
+            return Ok(result);
+        }
+
+        [HttpPost]
+        [Route("crear-usuario")]
+        public async Task<IActionResult> CrearUsuario([FromBody] RU_Usuario creaUsuario)
+        {
+            var result = await _usuarioService.CrearUsuario(creaUsuario);
+            return Ok(result);
+        }
+
+        [HttpPost]
+        [Route("actualizar-usuario-id/{usuarioId}")]
+        public async Task<IActionResult> ActualizarUsuario([FromRoute] int usuarioId, [FromBody] RU_Usuario actualizarUsuario)
+        {
+            var result = await _usuarioService.ActualizarUsuario(usuarioId, actualizarUsuario);
             return Ok(result);
         }
     }
