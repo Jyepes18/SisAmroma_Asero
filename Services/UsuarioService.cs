@@ -103,6 +103,12 @@ namespace Services
                     ubicacion = @Ubicacion,
                     rol_id = @Rol
                 where id = @Id
+                and not exists (
+                    select 1 
+                    from usuario 
+                    where (documento = @Documento or telefono = @Telefono)
+                    and id <> @Id
+                )
             ";
 
             var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
