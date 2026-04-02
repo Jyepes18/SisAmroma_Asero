@@ -1,0 +1,6 @@
+@SisAmromaseoLimpieza_HostAddress = http://localhost:5037
+
+GET {{SisAmromaseoLimpieza_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
