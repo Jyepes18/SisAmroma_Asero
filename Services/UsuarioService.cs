@@ -129,5 +129,43 @@ namespace Services
 
             return Result<string, int>.Success("Usuario actualizado exitosamente", StatusCodes.Status200OK);
         }
+
+        /// <summary>
+        /// Trae todos los usuarios de forma paginada
+        /// </summary>
+        /// <param name="pagina"></param>
+        /// <param name="cantidad"></param>
+        /// <returns></returns>
+        public async Task<Result<IList<Usuario>, int>> ObtenerUsuariosPaginados(int pagina, int cantidad)
+        {
+            string query = @"
+                select 
+                    u.id AS Id,
+                    u.nombres AS Nombres,
+                    u.apellidos AS Apellidos,
+                    u.empresa AS Empresa,
+                    u.documento AS Documento,
+                    u.correo AS Correo,
+                    u.telefono AS Telefono,
+                    u.ubicacion AS Ubicacion,
+                    r.rol AS Rol
+                from usuario u 
+                inner join rol r ON r.id = u.rol_id 
+                order by u.id
+                offset @Offset rows
+                fetch next @Cantidad rows only
+            ";
+
+            var result = await _aromaseoLimpiezClient.connection.QueryAsync<Usuario>(query, new
+            {
+                Offset = (pagina - 1) * cantidad,
+                Cantidad = cantidad
+            });
+
+            if (result == null || !result.Any())
+                return Result<IList<Usuario>, int>.Failure("No se encontraron usuarios", StatusCodes.Status404NotFound);
+
+            return Result<IList<Usuario>, int>.Success(result.ToList(), StatusCodes.Status200OK);
+        }
     }
 }

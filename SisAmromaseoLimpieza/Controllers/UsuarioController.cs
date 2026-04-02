@@ -38,5 +38,14 @@ namespace SisAmromaseoLimpieza.Controllers
             var result = await _usuarioService.ActualizarUsuario(usuarioId, actualizarUsuario);
             return Ok(result);
         }
+
+        [HttpPost]
+        [Route("obtener-usuarios-pagina/{pagina}/cantidad/{cantidad}")]
+        public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)
+        {
+            var result = await _usuarioService.ObtenerUsuariosPaginados(pagina, cantidad);
+            return Ok(result);
+        }
+
     }
 }
