@@ -64,3 +64,5 @@ CREATE TABLE Detalle_Deuda (
     CONSTRAINT fk_detalle_deuda FOREIGN KEY (deuda_id) REFERENCES Deuda(id) ON DELETE CASCADE,
     CONSTRAINT fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
 );
+
+alter table producto add column presentacion varchar(100)
