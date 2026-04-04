@@ -12,7 +12,7 @@ CREATE TABLE Usuario (
     empresa VARCHAR(100),
     documento VARCHAR(20) UNIQUE,
     correo VARCHAR(100),
-    contrasena varchar(8),
+    contrasena varchar(255),
     telefono VARCHAR(20),
     ubicacion VARCHAR(255),
     rol_id INT,
@@ -23,21 +23,31 @@ CREATE TABLE Usuario (
 CREATE TABLE Producto (
     id SERIAL PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
+    presentacion VARCHAR(50) NOT NULL,
     precio_unitario DECIMAL(12, 2) NOT NULL
 );
 
 -- 4. Tabla de Facturas (Referenciada por Deuda)
 CREATE TABLE Factura (
     id SERIAL PRIMARY KEY,
-    factura BYTEA -- Equivalente a varbinary en Postgres
+    factura BYTEA 
 );
 
 -- 5. Tabla de Pedidos (Referenciada por Deuda)
 CREATE TABLE Pedido (
     id SERIAL PRIMARY KEY,
+    usuario_id INT,
+    estado VARCHAR(50),
+    constraint fk_pedido_usuario FOREIGN KEY (usuario_id) REFERENCES Usuario(id)
+);
+
+CREATE TABLE Detalle_Pedido (
+    id SERIAL PRIMARY KEY,
+    pedido_id INT,
     producto_id INT,
     cantidad INT,
-    CONSTRAINT fk_pedido_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
+    constraint fk_detalle_pedido FOREIGN KEY (pedido_id) REFERENCES Pedido(id) ON DELETE CASCADE,
+    constraint fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
 );
 
 -- 6. Tabla de Deuda
@@ -65,4 +75,3 @@ CREATE TABLE Detalle_Deuda (
     CONSTRAINT fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
 );
 
-alter table producto add column presentacion varchar(100)

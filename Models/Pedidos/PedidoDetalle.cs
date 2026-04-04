@@ -1,0 +1,9 @@
+﻿namespace Models.Pedidos
+{
+    public class PedidoDetalle
+    {
+        public string Nombres { get; set; }
+        public string Apellidos { get; set; }
+        public List<ProductoDetalle> Productos { get; set; }
+    }
+}
