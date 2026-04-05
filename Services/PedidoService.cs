@@ -139,8 +139,10 @@ namespace Services
         {
             string consultaPersonaPerdido = @"
                 select 
+                    p.id as PedidoId,
                     u.nombres as Nombres,
-                    u.apellidos as Apellidos
+                    u.apellidos as Apellidos,
+                    p.usuario_id as UsuarioId
                 from pedido p 
                 inner join usuario u on u.id = p.usuario_id 
                 where p.id = @Id
@@ -154,10 +156,12 @@ namespace Services
 
             string query = @"
                 select 
+                    pd.id as ProductoId,
                     pd.nombre as NombreProducto,
                     pd.presentacion as Presentacion,
-                    dp.cantidad as Cantidad
-                    p.estado as Estado
+                    dp.cantidad as Cantidad,
+                    p.estado as Estado,
+                    pd.precio_unitario as PrecioUnitario
                 from pedido p 
                 inner join detalle_pedido dp on dp.pedido_id = p.id 
                 inner join producto pd on pd.id = dp.producto_id 
@@ -172,8 +176,10 @@ namespace Services
 
             var pedido = new PedidoDetalle
             {
+                PedidoId = personaPedido.PedidoId,
                 Nombres = personaPedido.Nombres,
                 Apellidos = personaPedido.Apellidos,
+                UsuarioId = personaPedido.UsuarioId,
                 Productos = pedidoDetalle.ToList()
             };
 
@@ -218,6 +224,27 @@ namespace Services
                 return Result<IList<PedidoPaginado>, int>.Failure("No se encontraron pedidos", StatusCodes.Status404NotFound);
 
             return Result<IList<PedidoPaginado>, int>.Success(pedidosPaginados.ToList(), StatusCodes.Status200OK);
+        }
+
+        /// <summary>
+        /// Cambia el estado de la factura en FACTURADO
+        /// </summary>
+        /// <param name="pedidoId"></param>
+        /// <returns></returns>
+        public async Task<Result<string, int>> CambiarEstadoPedido(int pedidoId)
+        {
+            string query = @"
+                update pedido set estado = @Estado where id = @Id;
+            ";
+            var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
+            {
+                Id = pedidoId,
+                Estado = EstadoPedido.FACTURADO.ToString()
+            });
+            if (result == 0)
+                return Result<string, int>.Failure("Error al cambiar el estado del pedido", StatusCodes.Status500InternalServerError);
+
+            return Result<string, int>.Success("Estado del pedido cambiado exitosamente", StatusCodes.Status200OK);
         }
     }
 }
