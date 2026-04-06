@@ -140,5 +140,51 @@ namespace Services
                 NumeroFactura = numeroFactura.ToString()
             };
         }
+
+        public async Task<List<Deuda>> PaginarDeudas(int pagina, int cantidad)
+        {
+            string query = @"SELECT 
+                    d.id,
+                    u.nombres || ' ' || u.apellidos AS NombreCliente,
+
+                    dd.deuda_id AS DeudaId,
+                    p.nombre || ' ' || p.presentacion AS NombreProducto,
+                    dd.cantidad,
+                    p.precio_unitario AS Precio
+
+                FROM deuda d
+                INNER JOIN usuario u ON u.id = d.usuario_id
+                LEFT JOIN detalle_deuda dd ON dd.deuda_id = d.id
+                LEFT JOIN producto p ON p.id = dd.producto_id
+                ORDER BY d.id
+                LIMIT @Cantidad OFFSET @Offset;
+            ";
+
+            var dict = new Dictionary<int, Deuda>();
+
+            var data = await _aromaseoLimpiezClient.connection.QueryAsync<Deuda, Detalle_Deuda, Deuda>(
+                query,
+                (deuda, detalle) =>
+                {
+                    if (!dict.TryGetValue(deuda.Id, out var actual))
+                    {
+                        actual = deuda;
+                        actual.Detalles = new List<Detalle_Deuda>();
+                        dict.Add(actual.Id, actual);
+                    }
+
+                    if (detalle != null && detalle.NombreProducto != null)
+                    {
+                        actual.Detalles.Add(detalle);
+                    }
+
+                    return actual;
+                },
+                new { Cantidad = cantidad, Offset = (pagina - 1) * cantidad },
+                splitOn: "DeudaId"
+            );
+
+            return dict.Values.ToList();
+        }
     }
 }

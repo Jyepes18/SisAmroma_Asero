@@ -10,5 +10,6 @@ namespace Interfaces
     {
         Task<Result<string, int>> CrearDeudaFactura(int pedidoId, CrearDeuda crearDeuda);
         NuevaFactura CrearObjetoParaNuevaFactura(Usuario usuario, CrearDeuda crearDeuda, decimal valorTotal, PedidoDetalle pedidoDetalle, int numeroFactura);
+        Task<List<Deuda>> PaginarDeudas(int pagina, int cantidad);
     }
 }

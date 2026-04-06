@@ -1,6 +1,7 @@
 ﻿using Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Models.Deudas;
+using Services;
 
 namespace SisAmromaseoLimpieza.Controllers
 {
@@ -21,7 +22,14 @@ namespace SisAmromaseoLimpieza.Controllers
         {
             var result = await _deudaService.CrearDeudaFactura(pedidoId, crearDeuda);
             return Ok(result);
+        }
 
+        [HttpPost]
+        [Route("obtener-deudas-pagina/{pagina}/cantidad/{cantidad}")]
+        public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)
+        {
+            var result = await _deudaService.PaginarDeudas(pagina, cantidad);
+            return Ok(result);
         }
     }
 }
