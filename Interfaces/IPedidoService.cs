@@ -12,5 +12,6 @@ namespace Interfaces
         Task ActualizarDetallePedido(int pedidoId, List<DetallePedido> DetallesPedidos);
         Task<Result<PedidoDetalle, int>> ObtenerPedido(int pedidoId);
         Task<Result<IList<PedidoPaginado>, int>> ObtenerPedidosPaginados(int pagina, int cantidad);
+        Task<Result<string, int>> CambiarEstadoPedido(int pedidoId);
     }
 }
