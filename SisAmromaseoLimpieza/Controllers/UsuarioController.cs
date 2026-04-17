@@ -1,4 +1,4 @@
-﻿using Interfaces;
+using Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Usuarios;
@@ -17,8 +17,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpGet]
-        [Route("obtener-usuarios")]
+        [HttpGet("obtener-usuarios")]
         public async Task<IActionResult> ObtenerUsuarios()
         {
             var result = await _usuarioService.ObtenerUsuarios();
@@ -26,8 +25,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpGet]
-        [Route("obtener-usuario-id/{usuarioId}")]
+        [HttpGet("obtener-usuario-id/{usuarioId}")]
         public async Task<IActionResult> ObtenerUsuario([FromRoute] int usuarioId)
         {
             var result = await _usuarioService.ObtenerUsuarioId(usuarioId);
@@ -35,8 +33,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("crear-usuario")]
+        [HttpPost("crear-usuario")]
         public async Task<IActionResult> CrearUsuario([FromBody] RU_Usuario creaUsuario)
         {
             var result = await _usuarioService.CrearUsuario(creaUsuario);
@@ -44,8 +41,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("actualizar-usuario-id/{usuarioId}")]
+        [HttpPost("actualizar-usuario-id/{usuarioId}")]
         public async Task<IActionResult> ActualizarUsuario([FromRoute] int usuarioId, [FromBody] RU_Usuario actualizarUsuario)
         {
             var result = await _usuarioService.ActualizarUsuario(usuarioId, actualizarUsuario);
@@ -53,8 +49,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("obtener-usuarios-pagina/{pagina}/cantidad/{cantidad}")]
+        [HttpPost("obtener-usuarios-pagina/{pagina}/cantidad/{cantidad}")]
         public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)
         {
             var result = await _usuarioService.ObtenerUsuariosPaginados(pagina, cantidad);

@@ -30,6 +30,7 @@ CREATE TABLE Producto (
 -- 4. Tabla de Facturas (Referenciada por Deuda)
 CREATE TABLE Factura (
     id SERIAL PRIMARY KEY,
+    secuencia INT,
     factura BYTEA 
 );
 

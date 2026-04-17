@@ -1,8 +1,7 @@
-﻿using Interfaces;
+using Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Productos;
-using Services;
 
 namespace SisAmromaseoLimpieza.Controllers
 {
@@ -18,8 +17,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("crear")]
+        [HttpPost("crear")]
         public async Task<IActionResult> CrearProducto([FromBody] CUProducto producto)
         {
             var result = await _productoService.CrearProducto(producto);
@@ -27,8 +25,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("actualiza-id/{productoId}")]
+        [HttpPost("actualiza-id/{productoId}")]
         public async Task<IActionResult> ActualizarProducto([FromRoute] int productoId, [FromBody] CUProducto producto)
         {
             var result = await _productoService.ActualizarProducto(productoId, producto);
@@ -36,8 +33,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpGet]
-        [Route("obtener-id/{productoId}")]
+        [HttpGet("obtener-id/{productoId}")]
         public async Task<IActionResult> ObtenerProducto([FromRoute] int productoId)
         {
             var result = await _productoService.ObtenerProducto(productoId);
@@ -45,8 +41,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpGet]
-        [Route("obtener-productos")]
+        [HttpGet("obtener-productos")]
         public async Task<IActionResult> ObtenerProductos()
         {
             var result = await _productoService.ObtenerProductos();
@@ -54,8 +49,7 @@ namespace SisAmromaseoLimpieza.Controllers
         }
 
         [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("obtener-productos-pagina/{pagina}/cantidad/{cantidad}")]
+        [HttpPost("obtener-productos-pagina/{pagina}/cantidad/{cantidad}")]
         public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)
         {
             var result = await _productoService.ObtenerProductosPaginados(pagina, cantidad);
