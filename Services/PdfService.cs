@@ -1,6 +1,7 @@
 ﻿using Dapper;
 using Interfaces;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Models;
 using Models.Facturas;
 using QuestPDF.Fluent;
@@ -12,10 +13,12 @@ namespace Services
     public class PdfService : IPdfService
     {
         private readonly IAromaseoLimpiezClient _aromaseoLimpiezClient;
+        private readonly IConfiguration _configuration;
 
-        public PdfService(IAromaseoLimpiezClient aromaseoLimpiezClient)
+        public PdfService(IAromaseoLimpiezClient aromaseoLimpiezClient, IConfiguration configuration)
         {
             _aromaseoLimpiezClient = aromaseoLimpiezClient;
+            _configuration = configuration;
         }
 
         /// <summary>
@@ -31,6 +34,15 @@ namespace Services
         {
             try
             {
+                var cultura = new System.Globalization.CultureInfo("es-CO");
+                cultura.NumberFormat.CurrencyDecimalDigits = 0;
+
+                var base64LogoDog = _configuration["IMGs:LogoDog"];
+                var LogoDog = Convert.FromBase64String(base64LogoDog);
+
+                var base64Firma = _configuration["IMGs:Firma"];
+                var Firma = Convert.FromBase64String(base64Firma);
+
                 var document = Document.Create(container =>
                 {
                     container.Page(page =>
@@ -44,7 +56,7 @@ namespace Services
                         {
                             row.ConstantItem(90)
                                 .AlignMiddle()
-                                .Image("C:\\Users\\juany\\source\\repos\\PdfTest\\PdfTest\\IMG\\dharmah-dogs-5921796.png");
+                                .Image(LogoDog);
 
                             row.RelativeItem()
                                 .AlignMiddle()
@@ -58,7 +70,7 @@ namespace Services
                                     col.Item().Text("Pedro Pablo Yepes Lara");
                                     col.Item().Text("Nit 79357965-2");
                                     col.Item().Text("Regimen: Simplificado");
-                                    col.Item().Text("Celular: 3106736672");
+                                    col.Item().Text("Celular: 3106736672 - 3057981186");
                                     col.Item().Text("Correo: aromaseolimpieza@gmail.com");
                                 });
                         });
@@ -140,28 +152,36 @@ namespace Services
 
                                 table.Header(header =>
                                 {
-                                    table.Header(header =>
-                                    {
-                                        header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).Text("Producto");
-                                        header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignCenter().Text("Cantidad");
-                                        header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignLeft().Text("VR.Unitario");
-                                        header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignLeft().Text("VR.Total");
-                                    });
+                                    header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).Text("Producto");
+                                    header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignCenter().Text("Cantidad");
+                                    header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignLeft().Text("VR.Unitario");
+                                    header.Cell().Background(Color.FromHex("#F9EBFF")).Padding(8).AlignLeft().Text("VR.Total");
                                 });
 
                                 foreach (var pedido in nuevaFactura.Pedidos)
                                 {
                                     table.Cell().Padding(8).Text($"{pedido.NombreProducto} {pedido.Presentacion}");
                                     table.Cell().Padding(8).AlignCenter().Text($"{pedido.Cantidad}");
-                                    table.Cell().Padding(8).AlignLeft().Text($"${pedido.PrecioUnitario}");
-                                    table.Cell().Padding(8).AlignLeft().Text($"${pedido.PrecioUnitario * pedido.Cantidad}");
+                                    table.Cell().Padding(8).AlignLeft().Text(pedido.PrecioUnitario.ToString("N0", cultura));
+                                    table.Cell().Padding(8).AlignLeft().Text((pedido.PrecioUnitario * pedido.Cantidad).ToString("N0", cultura));
                                 }
 
-                                table.Cell().ColumnSpan(3).PaddingVertical(8).PaddingHorizontal(4).AlignRight()
-                                    .Text("Total:").Bold().FontSize(11);
+                                table.Cell()
+                                    .ColumnSpan(4)
+                                    .Padding(4)
+                                    .AlignRight()
+                                    .Column(column =>
+                                    {
+                                        column.Item()
+                                            .Text("Total")
+                                            .Bold()
+                                            .FontSize(11);
 
-                                table.Cell().Background(Color.FromHex("#F9EBFF")).PaddingVertical(8).PaddingHorizontal(4).AlignRight()
-                                    .Text($"${nuevaFactura.PrecioTotal:F2}").Bold().FontSize(11);
+                                        column.Item()
+                                            .Text(nuevaFactura.PrecioTotal.ToString("N0", cultura))
+                                            .Bold()
+                                            .FontSize(11);
+                                    });
                             });
 
                           
@@ -188,7 +208,7 @@ namespace Services
                                             container
                                                 .Width(70)
                                                 .Height(40)
-                                                .Image("C:\\Users\\juany\\OneDrive\\Documentos\\Proyecto-Aromaseo-Limpieza\\Imagenes\\logo.PNG", ImageScaling.FitArea);
+                                                .Image(Firma, ImageScaling.FitArea);
                                         });
                                         col.Item().Width(150).AlignCenter().LineHorizontal(1);
                                         col.Item().AlignCenter().Text("Pedro Pablo Yepes Lara");
@@ -223,11 +243,11 @@ namespace Services
         public async Task<Result<int, int>> ObtenerNumeroSiguienteFactura()
         {
             string query = @"
-                SELECT MAX(Secuencia) FROM factura;
+                SELECT COALESCE(MAX(Secuencia), 0) + 1
+                FROM factura;
             ";
 
-            var result = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(query);
-            var nuevoNumero = result + 1;
+            var nuevoNumero = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(query);
             return Result<int, int>.Success(nuevoNumero, StatusCodes.Status200OK);
         }
 

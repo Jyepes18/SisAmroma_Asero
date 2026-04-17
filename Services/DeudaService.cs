@@ -146,17 +146,16 @@ namespace Services
             string query = @"SELECT 
                     d.id,
                     u.nombres || ' ' || u.apellidos AS NombreCliente,
-
+                    u.empresa as EmpresaCliente,
                     dd.deuda_id AS DeudaId,
                     p.nombre || ' ' || p.presentacion AS NombreProducto,
                     dd.cantidad,
                     p.precio_unitario AS Precio
-
                 FROM deuda d
                 INNER JOIN usuario u ON u.id = d.usuario_id
                 LEFT JOIN detalle_deuda dd ON dd.deuda_id = d.id
                 LEFT JOIN producto p ON p.id = dd.producto_id
-                ORDER BY d.id
+                ORDER BY  (d.id) desc
                 LIMIT @Cantidad OFFSET @Offset;
             ";
 
