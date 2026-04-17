@@ -1,4 +1,5 @@
 ﻿using Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Pedidos;
 using Services;
@@ -16,6 +17,7 @@ namespace SisAmromaseoLimpieza.Controllers
             _pedidoService = pedidoService;
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("crear")]
         public async Task<IActionResult> CrearPedido([FromBody] RU_Pedido crearPedido)
@@ -24,6 +26,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("actualizar-id/{pedidoId}")]
         public async Task<IActionResult> CrearPedido([FromRoute] int pedidoId, [FromBody] RU_Pedido crearPedido)
@@ -32,6 +35,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpGet]
         [Route("obtener-id/{pedidoId}")]
         public async Task<IActionResult> CrearPedido([FromRoute] int pedidoId)
@@ -40,7 +44,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
-
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("obtener-pedidos-pagina/{pagina}/cantidad/{cantidad}")]
         public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)

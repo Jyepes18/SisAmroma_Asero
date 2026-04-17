@@ -1,4 +1,5 @@
 ﻿using Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Usuarios;
 
@@ -15,6 +16,7 @@ namespace SisAmromaseoLimpieza.Controllers
             _usuarioService = usuarioService;
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpGet]
         [Route("obtener-usuario-id/{usuarioId}")]
         public async Task<IActionResult> ObtenerUsuario([FromRoute] int usuarioId)
@@ -23,6 +25,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("crear-usuario")]
         public async Task<IActionResult> CrearUsuario([FromBody] RU_Usuario creaUsuario)
@@ -31,6 +34,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("actualizar-usuario-id/{usuarioId}")]
         public async Task<IActionResult> ActualizarUsuario([FromRoute] int usuarioId, [FromBody] RU_Usuario actualizarUsuario)
@@ -39,6 +43,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpPost]
         [Route("obtener-usuarios-pagina/{pagina}/cantidad/{cantidad}")]
         public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)

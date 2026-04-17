@@ -1,4 +1,5 @@
 ﻿using Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Services;
@@ -14,6 +15,7 @@ namespace SisAmromaseoLimpieza.Controllers
             _pdfService = pdfService;
         }
 
+        [Authorize(Roles = "administrador")]
         [HttpGet]
         [Route("pdf/factura/{facturaId}")]
         public async Task<IActionResult> ObtenerFactura(int facturaId)
