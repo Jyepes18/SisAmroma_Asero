@@ -99,9 +99,9 @@ namespace Services
                     presentacion as Presentacion, 
                     precio_unitario as PrecioUnitario 
                 from producto
-                order by id
+                order by producto.id
                 offset @Offset rows
-                fetch next @Cantidad rows only;
+                fetch next @Cantidad rows only
             ";
             var productos = await _aromaseoLimpiezClient.connection.QueryAsync<Producto>(query, new
             {
@@ -109,6 +109,28 @@ namespace Services
                 Cantidad = cantidad
             });
             return Result<IList<Producto>, int>.Success(productos.ToList(), StatusCodes.Status200OK);
+        }
+
+        /// <summary>
+        /// Otiene todos los productos
+        /// </summary>
+        /// <returns></returns>
+        public async Task<Result<List<Producto>, int>> ObtenerProductos()
+        {
+            string query = @"
+                select 
+                    id as Id, 
+                    nombre as Nombre, 
+                    presentacion as Presentacion, 
+                    precio_unitario as PrecioUnitario 
+                 from producto
+            ";
+            var producto = await _aromaseoLimpiezClient.connection.QueryAsync<Producto>(query);
+
+            if (producto == null)
+                return Result<List<Producto>, int>.Failure("Producto no encontrado", StatusCodes.Status404NotFound);
+
+            return Result<List<Producto>, int>.Success(producto.ToList(), StatusCodes.Status200OK);
         }
     }
 }
