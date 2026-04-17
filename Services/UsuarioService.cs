@@ -15,6 +15,33 @@ namespace Services
             _aromaseoLimpiezClient = aromaseoLimpiezClient;
         }
 
+
+        public async Task<Result<List<Usuario>, int>> ObtenerUsuarios()
+        {
+            string query = @"
+                select 
+                    u.id AS Id,
+                    u.nombres AS Nombres,
+                    u.apellidos AS Apellidos,
+                    u.empresa AS Empresa,
+                    u.documento AS Documento,
+                    u.correo AS Correo,
+                    u.telefono AS Telefono,
+                    u.ubicacion AS Ubicacion,
+                    r.rol AS Rol,
+                    u.contrasena AS Contrasena
+                from usuario u 
+                inner join rol r ON r.id = u.rol_id 
+
+            ";
+
+            var result = await _aromaseoLimpiezClient.connection.QueryAsync<Usuario>(query);
+
+            if (result == null)
+                return Result<List<Usuario>, int>.Failure("No se encontro al usuario", StatusCodes.Status404NotFound);
+
+            return Result<List<Usuario>, int>.Success(result.ToList(), StatusCodes.Status200OK);
+        }
         /// <summary>
         /// Este metodo se encarga de buscar un usuario por su id 
         /// </summary>

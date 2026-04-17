@@ -198,32 +198,58 @@ namespace Services
         public async Task<Result<IList<PedidoPaginado>, int>> ObtenerPedidosPaginados(int pagina, int cantidad)
         {
             string query = @"
-                select 
-                    p.id as Id,
-                    u.nombres as Nombres,
-                    u.apellidos as Apellidos,
-                    pd.nombre as NombreProducto,
-                    pd.presentacion as Presentacion,
-                    p.estado as Estado,
-                    dp.cantidad as Cantidad
-                from pedido p 
-                inner join usuario u on u.id = p.usuario_id 
-                inner join detalle_pedido dp on dp.pedido_id = p.id 
-                inner join producto pd on pd.id = dp.producto_id 
-                order by p.id
-                limit @Cantidad offset @Offset;
+               SELECT 
+                    p.id AS PedidoId,
+                    u.id AS UsuarioId,
+                    u.nombres AS Nombres,
+                    u.apellidos AS Apellidos,
+                    u.empresa as Empresa,
+                    pd.id AS ProductoId,
+                    pd.nombre AS NombreProducto,
+                    pd.presentacion AS Presentacion,
+                    p.estado AS EstadoPedido,
+                    dp.cantidad AS Cantidad,
+                    pd.precio_unitario AS PrecioUnitario
+                FROM pedido p 
+                INNER JOIN usuario u ON u.id = p.usuario_id 
+                INNER JOIN detalle_pedido dp ON dp.pedido_id = p.id 
+                INNER JOIN producto pd ON pd.id = dp.producto_id
+                WHERE p.estado = 'NO_FACTURADO'
+                ORDER BY p.id
+                LIMIT @Cantidad OFFSET @Offset;
             ";
 
-            var pedidosPaginados = await _aromaseoLimpiezClient.connection.QueryAsync<PedidoPaginado>(query, new
+            var resultadoPlano = await _aromaseoLimpiezClient.connection.QueryAsync<dynamic>(query, new
             {
                 Cantidad = cantidad,
                 Offset = (pagina - 1) * cantidad
             });
 
-            if(pedidosPaginados == null || !pedidosPaginados.Any())
+            var pedidosAgrupados = resultadoPlano
+                .GroupBy(p => p.pedidoid) 
+                .Select(grupo => new PedidoPaginado
+                {
+                    PedidoId = grupo.Key,
+                    UsuarioId = grupo.First().usuarioid,
+                    Nombres = grupo.First().nombres,
+                    Apellidos = grupo.First().apellidos,
+                    Empresa = grupo.First().empresa,
+                    Productos = grupo.Select(p => new ProductoDetalle
+                    {
+                        ProductoId = p.productoid,
+                        NombreProducto = p.nombreproducto,
+                        Presentacion = p.presentacion,
+                        Estado = p.estadopedido,
+                        Cantidad = p.cantidad,
+                        PrecioUnitario = p.preciounitario
+                    }).ToList()
+                }).ToList();
+
+
+            if (resultadoPlano == null || !resultadoPlano.Any())
                 return Result<IList<PedidoPaginado>, int>.Failure("No se encontraron pedidos", StatusCodes.Status404NotFound);
 
-            return Result<IList<PedidoPaginado>, int>.Success(pedidosPaginados.ToList(), StatusCodes.Status200OK);
+            return Result<IList<PedidoPaginado>, int>.Success(pedidosAgrupados, StatusCodes.Status200OK);
         }
 
         /// <summary>

@@ -1,13 +1,7 @@
 ﻿namespace Models.Pedidos
 {
-    public class PedidoPaginado
+    public class PedidoPaginado : PedidoDetalle
     {
-        public int Id { get; set; }
-        public string Nombres { get; set; }
-        public string Apellidos { get; set; }
-        public string NombreProducto { get; set; }
-        public string Presentacion { get; set; }
-        public string Estado { get; set; }
-        public int Cantidad { get; set; }
+        public decimal Total => Productos.Sum(p => p.Cantidad * p.PrecioUnitario);
     }
 }

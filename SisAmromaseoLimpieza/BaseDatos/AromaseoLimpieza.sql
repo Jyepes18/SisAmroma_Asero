@@ -65,7 +65,6 @@ CREATE TABLE Deuda (
     CONSTRAINT fk_deuda_factura FOREIGN KEY (factura_id) REFERENCES Factura(id)
 );
 
--- 7. Tabla Detalle-Deuda (Relación muchos a muchos / composición)
 CREATE TABLE Detalle_Deuda (
     id SERIAL PRIMARY KEY,
     deuda_id INT,
@@ -76,3 +75,4 @@ CREATE TABLE Detalle_Deuda (
     CONSTRAINT fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
 );
 
+alter table factura add column secuencia int
