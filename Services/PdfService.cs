@@ -243,7 +243,7 @@ namespace Services
         public async Task<Result<int, int>> ObtenerNumeroSiguienteFactura()
         {
             string query = @"
-                SELECT COALESCE(MAX(Secuencia), 0) + 1
+                SELECT COALESCE(MAX(Secuencia), 4406) + 1
                 FROM factura;
             ";
 
