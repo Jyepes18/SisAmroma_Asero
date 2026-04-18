@@ -32,7 +32,7 @@ namespace SisAmromaseoLimpieza.Controllers
             return Ok(result);
         }
 
-        [Authorize(Roles = "administrador")]
+
         [HttpPost("crear-usuario")]
         public async Task<IActionResult> CrearUsuario([FromBody] RU_Usuario creaUsuario)
         {
