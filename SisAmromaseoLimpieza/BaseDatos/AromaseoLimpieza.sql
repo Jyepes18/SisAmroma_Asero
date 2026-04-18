@@ -75,4 +75,3 @@ CREATE TABLE Detalle_Deuda (
     CONSTRAINT fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES Producto(id)
 );
 
-alter table factura add column secuencia int
