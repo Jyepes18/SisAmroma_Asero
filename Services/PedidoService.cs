@@ -79,7 +79,7 @@ namespace Services
                     {
                         UsuarioId = datosCliente.Id,
                         Fecha = DateTime.UtcNow,
-                        Estado = EstadoDeuda.NO_PAGADO.ToString(),
+                        Estado = EstadoPedido.NO_PAGADO.ToString(),
                         PedidoId = pedidoId,
                         Total = valorTotal,
                         FacturaId = crearNuevaFacturaResult.Value
@@ -187,6 +187,26 @@ namespace Services
             );
 
             return dict.Values.ToList();
+        }
+
+        public async Task<Result<ObtenerPedido, int>> ObtenerPedido(int pedidoId)
+        {
+            const string obtener = """
+                                   select 
+                                       d.id as Id,
+                                       d.usuario_id as UsuarioId,
+                                       d.fecha as Fecha,
+                                       d.estado as Estado,
+                                       d.total as Total,
+                                       d.factura_id as FacturaId
+                                   from deuda d where d.id = @Id;
+                                   """;
+            
+            var result = await _aromaseoLimpiezClient.connection.QueryFirstOrDefaultAsync<ObtenerPedido>(obtener, new { Id = pedidoId });
+
+            if (result == null) return Result<ObtenerPedido, int>.Failure("error al obtener pedido", 404);
+            
+            return Result<ObtenerPedido, int>.Success(result, 200);
         }
     }
 }
