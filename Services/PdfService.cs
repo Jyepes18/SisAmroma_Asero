@@ -242,10 +242,12 @@ namespace Services
         /// <returns></returns>
         public async Task<Result<int, int>> ObtenerNumeroSiguienteFactura()
         {
-            string query = @"
-                SELECT COALESCE(MAX(Secuencia), 4406) + 1
-                FROM factura;
-            ";
+            const string query = """
+
+                                     SELECT COALESCE(MAX(Secuencia), 4406) + 1
+                                     FROM factura;
+                                             
+                                 """;
 
             var nuevoNumero = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(query);
             return Result<int, int>.Success(nuevoNumero, StatusCodes.Status200OK);
@@ -259,9 +261,11 @@ namespace Services
         /// <returns></returns>
         public async Task<Result<int, int>> CrearPdf(byte[] pdf, int numeroFactura)
         {
-            string query = @"
-                INSERT INTO factura (factura, secuencia) VALUES (@Factura, @Secuencia) RETURNING id;
-            ";
+            const string query = """
+
+                                    INSERT INTO factura (factura, secuencia) VALUES (@Factura, @Secuencia) RETURNING id;
+                                             
+                                 """;
 
             var result = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(query, new
                 { 
@@ -288,15 +292,17 @@ namespace Services
         /// <returns></returns>
         public async Task<Result<FacturaDescarga, int>> ObtenerFacura(int facturaId)
         {
-            string query = @"
-                SELECT 
-                    factura.factura as PDF,
-                    (usuario.nombres || ' ' || usuario.apellidos) AS NombreCliente
-                FROM deuda  
-                INNER JOIN factura ON factura.id = deuda.factura_id 
-                INNER JOIN usuario ON usuario.id = deuda.usuario_id
-                WHERE factura.id = @FacturaId;
-            ";
+            const string query = """
+
+                                     SELECT 
+                                         factura.factura as PDF,
+                                         (usuario.nombres || ' ' || usuario.apellidos) AS NombreCliente
+                                     FROM deuda  
+                                     INNER JOIN factura ON factura.id = deuda.factura_id 
+                                     INNER JOIN usuario ON usuario.id = deuda.usuario_id
+                                     WHERE factura.id = @FacturaId;
+                                             
+                                 """;
             var result = await _aromaseoLimpiezClient.connection.QueryFirstOrDefaultAsync<FacturaDescarga>(query, new { FacturaId = facturaId });
             if (result == null)
                 return Result<FacturaDescarga, int>.Failure("Factura no encontrada", StatusCodes.Status404NotFound);

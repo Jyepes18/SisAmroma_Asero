@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Models.Enums
 {
-    public enum EstadoPedido
+    public enum EstadoProgramacion
     {
         NO_FACTURADO = 1,
         FACTURADO = 2,

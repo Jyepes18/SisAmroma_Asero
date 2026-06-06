@@ -1,7 +1,7 @@
 ﻿using Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Models.Pedidos;
+using Models.Deudas;
 using Services;
 
 namespace SisAmromaseoLimpieza.Controllers
@@ -19,37 +19,19 @@ namespace SisAmromaseoLimpieza.Controllers
 
         [Authorize(Roles = "administrador")]
         [HttpPost]
-        [Route("crear")]
-        public async Task<IActionResult> CrearPedido([FromBody] RU_Pedido crearPedido)
+        [Route("Crear-deuda-factura/{pedidoId}")]
+        public async Task<IActionResult> CrearDeudaFactura(int pedidoId, [FromBody] CrearPedido crearPedido)
         {
-            var result = await _pedidoService.CrearPedido(crearPedido);
+            var result = await _pedidoService.CrearPedido(pedidoId, crearPedido);
             return Ok(result);
         }
 
         [Authorize(Roles = "administrador")]
         [HttpPost]
-        [Route("actualizar-id/{pedidoId}")]
-        public async Task<IActionResult> CrearPedido([FromRoute] int pedidoId, [FromBody] RU_Pedido crearPedido)
-        {
-            var result = await _pedidoService.ActualizarPedido(pedidoId, crearPedido);
-            return Ok(result);
-        }
-
-        [Authorize(Roles = "administrador")]
-        [HttpGet]
-        [Route("obtener-id/{pedidoId}")]
-        public async Task<IActionResult> CrearPedido([FromRoute] int pedidoId)
-        {
-            var result = await _pedidoService.ObtenerPedido(pedidoId);
-            return Ok(result);
-        }
-
-        [Authorize(Roles = "administrador")]
-        [HttpPost]
-        [Route("obtener-pedidos-pagina/{pagina}/cantidad/{cantidad}")]
+        [Route("obtener-deudas-pagina/{pagina}/cantidad/{cantidad}")]
         public async Task<IActionResult> UsuariosPaginado([FromRoute] int pagina, [FromRoute] int cantidad)
         {
-            var result = await _pedidoService.ObtenerPedidosPaginados(pagina, cantidad);
+            var result = await _pedidoService.PaginarPedido(pagina, cantidad);
             return Ok(result);
         }
     }

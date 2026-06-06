@@ -2,7 +2,9 @@
 using Interfaces;
 using Microsoft.AspNetCore.Http;
 using Models;
+using Models.Deudas;
 using Models.Enums;
+using Models.Facturas;
 using Models.Pedidos;
 using Models.Usuarios;
 
@@ -11,266 +13,180 @@ namespace Services
     public class PedidoService : IPedidoService
     {
         private readonly IAromaseoLimpiezClient _aromaseoLimpiezClient;
+        private readonly IProgramacionService _programacionService;
+        private readonly IUsuarioService _usuarioService;
+        private readonly IPdfService _pdfService;
 
-        public PedidoService(IAromaseoLimpiezClient aromaseoLimpiezClient)
+        public PedidoService(IAromaseoLimpiezClient aromaseoLimpiezClient, IProgramacionService programacionService, IUsuarioService usuarioService, IPdfService pdfService)
         {
             _aromaseoLimpiezClient = aromaseoLimpiezClient;
+            _programacionService = programacionService;
+            _usuarioService = usuarioService;
+            _pdfService = pdfService;
         }
 
         /// <summary>
-        /// Crea un pedido con segun el usuario, el producto y la cantidad
-        /// </summary>
-        /// <param name="crearPedido"></param>
-        /// <returns></returns>
-        public async Task<Result<string, int>> CrearPedido(RU_Pedido crearPedido)
-        {
-            string query = @"
-                insert into pedido (usuario_id, estado) values (@UsuarioId, @Estado) RETURNING id;
-            ";
-
-            var result = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(query, new
-            {
-                UsuarioId = crearPedido.UsuarioId,
-                Estado = EstadoPedido.NO_FACTURADO.ToString()
-            });
-
-            if(result == 0)
-                return Result<string, int>.Failure("Error al crear el pedido", StatusCodes.Status500InternalServerError);
-            
-            await CrearDetallePedido(result, crearPedido.DetallesPedidos);
-
-            return Result<string, int>.Success("Pedido creado exitosamente", StatusCodes.Status201Created);
-        }
-
-        /// <summary>
-        /// Crea el detalle del pedido con el id del pedido, el producto y la cantidad
+        /// Crea deuda para una factura a partir de un pedido. Si el pedido no existe devuelve un error.
         /// </summary>
         /// <param name="pedidoId">identificador del pedido</param>
-        /// <param name="DetallesPedidos">lista de los pedidos con cantidad</param>
         /// <returns></returns>
-        public async Task CrearDetallePedido(int pedidoId, List<DetallePedido> DetallesPedidos)
+        public async Task<Result<string, int>> CrearPedido(int pedidoId, CrearPedido crearPedido)
         {
-            string query = @"
-                insert into detalle_pedido (pedido_id, producto_id, cantidad) values (@PedidoId, @ProductoId, @Cantidad);
-            ";
-    
-                foreach (var detalle in DetallesPedidos)
-                {
-                    await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
+            // Await correcto, sin .Result
+            var datosPedidoResult = await _programacionService.ObtenerProgramacion(pedidoId);
+            if (!datosPedidoResult.IsSuccess)
+                return Result<string, int>.Failure("No se pudo obtener el pedido", StatusCodes.Status404NotFound);
+
+            var datosClienteResult = await _usuarioService.ObtenerUsuarioId(datosPedidoResult.Value.UsuarioId);
+            if (!datosClienteResult.IsSuccess)
+                return Result<string, int>.Failure("No se pudo obtener el cliente", StatusCodes.Status404NotFound);
+
+            var nuevoNumeroFacturaResult = await _pdfService.ObtenerNumeroSiguienteFactura();
+            if (!nuevoNumeroFacturaResult.IsSuccess)
+                return Result<string, int>.Failure("No se pudo obtener el número de factura", StatusCodes.Status500InternalServerError);
+
+            var datosPedido = datosPedidoResult.Value;
+            var datosCliente = datosClienteResult.Value;
+            var nuevoNumeroFactura = nuevoNumeroFacturaResult.Value;
+
+            var valorTotal = datosPedido.Productos.Sum(x => x.Cantidad * x.PrecioUnitario);
+
+            var objetoCrearFacturaResult =  CrearObjetoParaNuevaPedido(datosCliente, crearPedido, valorTotal, datosPedido, nuevoNumeroFactura);
+
+            var nuevaFacturaResult = await _pdfService.GenerarPdfPedidoAsync(objetoCrearFacturaResult);
+            if (!nuevaFacturaResult.IsSuccess)
+                return Result<string, int>.Failure("No se pudo generar el PDF", StatusCodes.Status500InternalServerError);
+
+            var crearNuevaFacturaResult = await _pdfService.CrearPdf(nuevaFacturaResult.Value, nuevoNumeroFactura);
+            if (!crearNuevaFacturaResult.IsSuccess)
+                return Result<string, int>.Failure("No se pudo guardar el PDF", StatusCodes.Status500InternalServerError);
+
+            using var transaction = await _aromaseoLimpiezClient.connection.BeginTransactionAsync();
+
+            try
+            {
+                const string queryNuevaDeuda = """
+
+                                                   INSERT INTO deuda (usuario_id, fecha, estado, pedido_id, total, factura_id) 
+                                                   VALUES (@UsuarioId, @Fecha, @Estado, @PedidoId, @Total, @FacturaId) 
+                                                   RETURNING id
+                                                               
+                                               """;
+
+                var deudaId = await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<int>(
+                    queryNuevaDeuda,
+                    new
                     {
+                        UsuarioId = datosCliente.Id,
+                        Fecha = DateTime.UtcNow,
+                        Estado = EstadoDeuda.NO_PAGADO.ToString(),
                         PedidoId = pedidoId,
-                        ProductoId = detalle.PedidoId,
-                        Cantidad = detalle.Cantidad
-                    });
-                }
-        }
+                        Total = valorTotal,
+                        FacturaId = crearNuevaFacturaResult.Value
+                    },
+                    transaction: transaction
+                );
 
-        /// <summary>
-        /// Actualiza el pedido con el id del pedido, el producto y la cantidad, ademas de actualizar el estado del pedido
-        /// </summary>
-        /// <param name="pedidoId">identificador del id</param>
-        /// <param name="crearPedido"></param>
-        /// <returns></returns>
-        public async Task<Result<string, int>> ActualizarPedido(int pedidoId, RU_Pedido crearPedido)
-        {
-            string query = @"
-                update pedido set 
-                    usuario_id = @UsuarioId,
-                    estado = @Estado
-            ";
-
-            var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
-            {
-                UsuarioId = crearPedido.UsuarioId,
-                Estado = EstadoPedido.NO_FACTURADO.ToString()
-            });
-
-            if (result == 0)
-                return Result<string, int>.Failure("Error al actualizar el pedido", StatusCodes.Status500InternalServerError);
-
-            await ActualizarDetallePedido(pedidoId, crearPedido.DetallesPedidos);
-
-            return Result<string, int>.Success("Pedido actualizado exitosamente", StatusCodes.Status200OK);
-
-        }
-
-        /// <summary>
-        /// Actuliza el detalle del pedido con el id del pedido, el producto y la cantidad, ademas de actualizar el estado del pedido
-        /// </summary>
-        /// <param name="pedidoId">identificador del pedido</param>
-        /// <param name="DetallesPedidos"></param>
-        /// <returns></returns>
-        public async Task ActualizarDetallePedido(int pedidoId, List<DetallePedido> DetallesPedidos)
-        {
-            string queryDelete = @"
-                delete from detalle_pedido where pedido_id = @PedidoId;
-            ";
-
-            var resultDelete = await _aromaseoLimpiezClient.connection.ExecuteAsync(queryDelete, new
-            {
-                PedidoId = pedidoId
-            });
-
-            string query = @"
-                update detalle_pedido 
-                set 
-                    producto_id = @ProductoId,
-                    cantidad  = @Cantidad
-                where  pedido_id = @PedidoId;
-            ";
-
-            foreach (var detalle in DetallesPedidos)
-            {
-                await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
+                if (deudaId == 0)
                 {
-                    PedidoId = pedidoId,
-                    ProductoId = detalle.PedidoId,
-                    Cantidad = detalle.Cantidad
-                });
+                    await transaction.RollbackAsync();
+                    return Result<string, int>.Failure("No se pudo crear la deuda", StatusCodes.Status500InternalServerError);
+                }
+
+                string queryNuevoDetalleDeuda = @"
+                    INSERT INTO detalle_deuda (deuda_id, producto_id, precio, cantidad) 
+                    VALUES (@DeudaId, @ProductoId, @Precio, @Cantidad)
+                ";
+
+                foreach (var producto in datosPedido.Productos)
+                {
+                    await _aromaseoLimpiezClient.connection.ExecuteAsync(
+                        queryNuevoDetalleDeuda,
+                        new
+                        {
+                            DeudaId = deudaId,
+                            ProductoId = producto.ProductoId,
+                            Precio = producto.PrecioUnitario,
+                            Cantidad = producto.Cantidad
+                        },
+                        transaction: transaction
+                    );
+                }
+
+                await transaction.CommitAsync();
+
+                await _programacionService.CambiarEstadoProgramacion(pedidoId);
+                return Result<string, int>.Success("Deuda creada exitosamente", StatusCodes.Status201Created);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return Result<string, int>.Failure($"Error al crear la deuda: {ex.Message}", StatusCodes.Status500InternalServerError);
             }
         }
 
-        /// <summary>
-        /// obtiene toda la informacion del pedido segun el Id
-        /// </summary>
-        /// <param name="pedidoId">identificador del id</param>
-        /// <returns></returns>
-        public async Task<Result<PedidoDetalle, int>> ObtenerPedido(int pedidoId)
+        public NuevaFactura CrearObjetoParaNuevaPedido(Usuario usuario, CrearPedido crearPedido, decimal valorTotal, ProgramacionDetalle programacionDetalle, int numeroFactura)
         {
-            string consultaPersonaPerdido = @"
-                select 
-                    p.id as PedidoId,
-                    u.nombres as Nombres,
-                    u.apellidos as Apellidos,
-                    p.usuario_id as UsuarioId
-                from pedido p 
-                inner join usuario u on u.id = p.usuario_id 
-                where p.id = @Id
-            ";
-
-            var personaPedido = await _aromaseoLimpiezClient.connection.QueryFirstOrDefaultAsync<PedidoDetalle>(consultaPersonaPerdido, new 
-                { 
-                    Id = pedidoId 
-                }
-            );
-
-            string query = @"
-                select 
-                    pd.id as ProductoId,
-                    pd.nombre as NombreProducto,
-                    pd.presentacion as Presentacion,
-                    dp.cantidad as Cantidad,
-                    p.estado as Estado,
-                    pd.precio_unitario as PrecioUnitario
-                from pedido p 
-                inner join detalle_pedido dp on dp.pedido_id = p.id 
-                inner join producto pd on pd.id = dp.producto_id 
-                where p.id = @Id
-            ";
-
-            var pedidoDetalle = await _aromaseoLimpiezClient.connection.QueryAsync<ProductoDetalle>(query, new 
-                { 
-                    Id = pedidoId 
-                }
-            );
-
-            var pedido = new PedidoDetalle
+            return new NuevaFactura
             {
-                PedidoId = personaPedido.PedidoId,
-                Nombres = personaPedido.Nombres,
-                Apellidos = personaPedido.Apellidos,
-                UsuarioId = personaPedido.UsuarioId,
-                Productos = pedidoDetalle.ToList()
+                NombreEmpresa = usuario.Empresa ?? string.Empty,
+                CelularCliente = usuario.Telefono,
+                DocumentoCliente = usuario.Documento ?? "No tiene documento",
+                UbicacionCliente = crearPedido.Ubicacion,
+                DireeCliente = usuario.Ubicacion,
+                PrecioTotal = valorTotal,
+                Pedidos = programacionDetalle.Productos,
+                Observaciones = crearPedido.Observacion,
+                NombreCliente = $"{usuario.Nombres} {usuario.Apellidos}",
+                NumeroFactura = numeroFactura.ToString()
             };
-
-            if (pedidoDetalle == null)
-                return Result<PedidoDetalle, int>.Failure("Pedido no encontrado", StatusCodes.Status404NotFound);
-
-            return Result<PedidoDetalle, int>.Success(pedido, StatusCodes.Status200OK);
         }
 
-        /// <summary>
-        /// Obuene los registros de pedidos paginados
-        /// </summary>
-        /// <param name="pagina">numero de pagina</param>
-        /// <param name="cantidad">cantidad de registros en esa pagina</param>
-        /// <returns></returns>
-        public async Task<Result<IList<PedidoPaginado>, int>> ObtenerPedidosPaginados(int pagina, int cantidad)
+        public async Task<List<Pedido>> PaginarPedido(int pagina, int cantidad)
         {
-            string query = @"
-               SELECT 
-                    p.id AS PedidoId,
-                    u.id AS UsuarioId,
-                    u.nombres AS Nombres,
-                    u.apellidos AS Apellidos,
-                    u.empresa as Empresa,
-                    pd.id AS ProductoId,
-                    pd.nombre AS NombreProducto,
-                    pd.presentacion AS Presentacion,
-                    p.estado AS EstadoPedido,
-                    dp.cantidad AS Cantidad,
-                    pd.precio_unitario AS PrecioUnitario
-                FROM pedido p 
-                INNER JOIN usuario u ON u.id = p.usuario_id 
-                INNER JOIN detalle_pedido dp ON dp.pedido_id = p.id 
-                INNER JOIN producto pd ON pd.id = dp.producto_id
-                WHERE p.estado = 'NO_FACTURADO'
-                ORDER BY p.id
-                LIMIT @Cantidad OFFSET @Offset;
-            ";
+            const string query = """
+                                    SELECT 
+                                         d.id,
+                                         u.nombres || ' ' || u.apellidos AS NombreCliente,
+                                         u.empresa as EmpresaCliente,
+                                         dd.deuda_id AS DeudaId,
+                                         p.nombre || ' ' || p.presentacion AS NombreProducto,
+                                         dd.cantidad,
+                                         p.precio_unitario AS Precio
+                                     FROM deuda d
+                                     INNER JOIN usuario u ON u.id = d.usuario_id
+                                     LEFT JOIN detalle_deuda dd ON dd.deuda_id = d.id
+                                     LEFT JOIN producto p ON p.id = dd.producto_id
+                                     ORDER BY  (d.id) desc
+                                     LIMIT @Cantidad OFFSET @Offset;
+                                             
+                                 """;
 
-            var resultadoPlano = await _aromaseoLimpiezClient.connection.QueryAsync<dynamic>(query, new
-            {
-                Cantidad = cantidad,
-                Offset = (pagina - 1) * cantidad
-            });
+            var dict = new Dictionary<int, Pedido>();
 
-            var pedidosAgrupados = resultadoPlano
-                .GroupBy(p => p.pedidoid) 
-                .Select(grupo => new PedidoPaginado
+            var data = await _aromaseoLimpiezClient.connection.QueryAsync<Pedido, Detalle_Deuda, Pedido>(
+                query,
+                (deuda, detalle) =>
                 {
-                    PedidoId = grupo.Key,
-                    UsuarioId = grupo.First().usuarioid,
-                    Nombres = grupo.First().nombres,
-                    Apellidos = grupo.First().apellidos,
-                    Empresa = grupo.First().empresa,
-                    Productos = grupo.Select(p => new ProductoDetalle
+                    if (!dict.TryGetValue(deuda.Id, out var actual))
                     {
-                        ProductoId = p.productoid,
-                        NombreProducto = p.nombreproducto,
-                        Presentacion = p.presentacion,
-                        Estado = p.estadopedido,
-                        Cantidad = p.cantidad,
-                        PrecioUnitario = p.preciounitario
-                    }).ToList()
-                }).ToList();
+                        actual = deuda;
+                        actual.Detalles = new List<Detalle_Deuda>();
+                        dict.Add(actual.Id, actual);
+                    }
 
+                    if (detalle != null && detalle.NombreProducto != null)
+                    {
+                        actual.Detalles.Add(detalle);
+                    }
 
-            if (resultadoPlano == null || !resultadoPlano.Any())
-                return Result<IList<PedidoPaginado>, int>.Failure("No se encontraron pedidos", StatusCodes.Status404NotFound);
+                    return actual;
+                },
+                new { Cantidad = cantidad, Offset = (pagina - 1) * cantidad },
+                splitOn: "DeudaId"
+            );
 
-            return Result<IList<PedidoPaginado>, int>.Success(pedidosAgrupados, StatusCodes.Status200OK);
-        }
-
-        /// <summary>
-        /// Cambia el estado de la factura en FACTURADO
-        /// </summary>
-        /// <param name="pedidoId"></param>
-        /// <returns></returns>
-        public async Task<Result<string, int>> CambiarEstadoPedido(int pedidoId)
-        {
-            string query = @"
-                update pedido set estado = @Estado where id = @Id;
-            ";
-            var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(query, new
-            {
-                Id = pedidoId,
-                Estado = EstadoPedido.FACTURADO.ToString()
-            });
-            if (result == 0)
-                return Result<string, int>.Failure("Error al cambiar el estado del pedido", StatusCodes.Status500InternalServerError);
-
-            return Result<string, int>.Success("Estado del pedido cambiado exitosamente", StatusCodes.Status200OK);
+            return dict.Values.ToList();
         }
     }
 }

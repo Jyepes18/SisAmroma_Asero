@@ -34,8 +34,8 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IAromaseoLimpiezClient, AromaseoLimpiezClient>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IProductoService, ProductoService>();
+builder.Services.AddScoped<IProgramacionService, ProgramacionService>();
 builder.Services.AddScoped<IPedidoService, PedidoService>();
-builder.Services.AddScoped<IDeudaService, DeudaService>();
 builder.Services.AddScoped<IPdfService, PdfService>();
 builder.Services.AddScoped<ILoginService, LoginService>();
 
