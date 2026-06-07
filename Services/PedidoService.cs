@@ -164,14 +164,14 @@ namespace Services
 
             var dict = new Dictionary<int, Pedido>();
 
-            var data = await _aromaseoLimpiezClient.connection.QueryAsync<Pedido, Detalle_Deuda, Pedido>(
+            var data = await _aromaseoLimpiezClient.connection.QueryAsync<Pedido, Detalle_Pedido, Pedido>(
                 query,
                 (deuda, detalle) =>
                 {
                     if (!dict.TryGetValue(deuda.Id, out var actual))
                     {
                         actual = deuda;
-                        actual.Detalles = new List<Detalle_Deuda>();
+                        actual.Detalles = new List<Detalle_Pedido>();
                         dict.Add(actual.Id, actual);
                     }
 
@@ -199,13 +199,31 @@ namespace Services
                                        d.estado as Estado,
                                        d.total as Total,
                                        d.factura_id as FacturaId
-                                   from deuda d where d.id = @Id;
+                                   from deuda d 
+                                   where d.id = @Id;
                                    """;
-            
-            var result = await _aromaseoLimpiezClient.connection.QueryFirstOrDefaultAsync<ObtenerPedido>(obtener, new { Id = pedidoId });
 
-            if (result == null) return Result<ObtenerPedido, int>.Failure("error al obtener pedido", 404);
-            
+            var result = await _aromaseoLimpiezClient.connection
+                .QueryFirstOrDefaultAsync<ObtenerPedido>(obtener, new { Id = pedidoId });
+
+            if (result == null)
+                return Result<ObtenerPedido, int>.Failure("error al obtener pedido", 404);
+
+            const string detallesPedido = """
+                                          select 
+                                              dd.deuda_id as DeudaId,
+                                              dd.precio as Precio,
+                                              dd.cantidad as Cantidad
+                                          from detalle_deuda dd 
+                                          where dd.deuda_id = @Id;
+                                          """;
+
+            var detalles = (await _aromaseoLimpiezClient.connection
+                    .QueryAsync<Detalle_Pedido>(detallesPedido, new { Id = pedidoId }))
+                .ToList();
+
+            result.DetallePedidos = detalles;
+
             return Result<ObtenerPedido, int>.Success(result, 200);
         }
     }

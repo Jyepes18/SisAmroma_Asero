@@ -10,119 +10,149 @@ public class AbonoService : IAbonoService
 {
     private readonly IAromaseoLimpiezClient _aromaseoLimpiezClient;
     private readonly IPedidoService _pedidoService;
-    
+
     public AbonoService(IAromaseoLimpiezClient aromaseoLimpiezClient, IPedidoService pedidoService)
     {
         _aromaseoLimpiezClient = aromaseoLimpiezClient;
         _pedidoService = pedidoService;
     }
-    
-    /// <summary>
-    /// Crear un abono
-    /// <remarks>
-    /// 1. llamo a pedido y obtengo los datos en especial el costo total del pedido
-    /// 2. si el monto del abono es mayor al costo total del pedido, devuelvo un error
-    /// 3. si el monto del abono es menor al costo total del pedido, se le resta el monto del abono al costo total del pedido
-    /// 4. se crea el abono
-    /// </remarks>
-    /// </summary>
-    /// <param name="abono"></param>
-    /// <returns></returns>
+
     public async Task<Result<string, int>> CrearAbono(Abono abono)
     {
-        var datosPedido = await _pedidoService.ObtenerPedido(abono.PedidoId);
-        
-        if (abono.Monto > datosPedido.Value.Total) return Result<string, int>.Failure("El monto del abono no puede ser mayor al costo total del pedido", 400);
-
-        if (abono.Monto < datosPedido.Value.Total)
+        if (abono.Monto <= 0)
         {
-            var nuevoAbono = PonerAbonoParcial(abono);
-            if (nuevoAbono.Result.Status == 500) return Result<string, int>.Failure(nuevoAbono.Result.Error, nuevoAbono.Result.Status);
-            
-            return Result<string, int>.Success(nuevoAbono.Result.Value, nuevoAbono.Result.Status);
+            return Result<string, int>.Failure(
+                "El monto debe ser mayor a cero",
+                400);
         }
-        
-        if (abono.Monto == datosPedido.Value.Total)
+
+        var pedidoResult = await _pedidoService.ObtenerPedido(abono.PedidoId);
+
+        if (!pedidoResult.IsSuccess)
         {
-            var nuevoAbonoTotal = PonerAbonoTotal(abono);
-            if (nuevoAbonoTotal.Result.Status == 500) return Result<string, int>.Failure(nuevoAbonoTotal.Result.Error, nuevoAbonoTotal.Result.Status);
-            
-            return Result<string, int>.Success(nuevoAbonoTotal.Result.Value, nuevoAbonoTotal.Result.Status);
+            return Result<string, int>.Failure(
+                pedidoResult.Error,
+                pedidoResult.Status);
         }
-        
-        return Result<string, int>.Failure("Error al crear el abono", 500);
-    }
-    
-    public async Task<Result<string, int>> PonerAbonoParcial(Abono abono)
-    {
-        const string subirAbono = """
-                                    insert into abono (deuda_id, monto, fecha_abono) values (@DeudaId, @Monto, @FechaAbono)
-                                  """;
 
-        var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(subirAbono, new
+        var pedido = pedidoResult.Value;
+
+        const string obtenerAbonos = """
+            select coalesce(sum(monto), 0)
+            from abono
+            where deuda_id = @PedidoId;
+            """;
+
+        var totalAbonado =
+            await _aromaseoLimpiezClient.connection.ExecuteScalarAsync<decimal>(
+                obtenerAbonos,
+                new { PedidoId = abono.PedidoId });
+
+        var saldoPendiente = pedido.Total - totalAbonado;
+
+        if (abono.Monto > saldoPendiente)
         {
-            DeudaId = abono.PedidoId,
-            Monto = abono.Monto,
-            FechaAbono = DateTime.Now
-        });
-        
-        if (result == 0) return Result<string, int>.Failure("Error al subir el abono", 500);
+            return Result<string, int>.Failure(
+                $"El abono supera el saldo pendiente de {saldoPendiente}",
+                400);
+        }
 
-        const string actualizarPedido = """
-                                            update deuda set estado = @Estado where id = @Id;
-                                        """;
-        
-        var actualizar = await _aromaseoLimpiezClient.connection.ExecuteAsync(actualizarPedido, new
-            {
-                Estado = EstadoPedido.ABONADO.ToString(),
-                Id = abono.PedidoId 
-            }
-        );
-        
-        return Result<string, int>.Success("Abono subido exitosamente", 200);
+        var nuevoTotalAbonado = totalAbonado + abono.Monto;
+
+        var estado =
+            nuevoTotalAbonado >= pedido.Total
+                ? EstadoPedido.PAGADO
+                : EstadoPedido.ABONADO;
+
+        return await PonerAbono(abono, estado);
     }
-    
-    public async Task<Result<string, int>> PonerAbonoTotal(Abono abono)
+
+    private async Task<Result<string, int>> PonerAbono(
+        Abono abono,
+        EstadoPedido estadoPedido)
     {
-        const string subirAbono = """
-                                    insert into abono (deuda_id, monto, fecha_abono) values (@DeudaId, @Monto, @FechaAbono)
-                                  """;
+        await using var transaction =
+            await _aromaseoLimpiezClient.connection.BeginTransactionAsync();
 
-        var result = await _aromaseoLimpiezClient.connection.ExecuteAsync(subirAbono, new
+        try
         {
-            DeudaId = abono.PedidoId,
-            Monto = abono.Monto,
-            FechaAbono = DateTime.Now
-        });
-        
-        if (result == 0) return Result<string, int>.Failure("Error al subir abono total", 500);
-        
-        const string actualizarPedido = """
-                                            update deuda set estado = @Estado where id = @Id;
-                                        """;
-        
-        var actualizar = await _aromaseoLimpiezClient.connection.ExecuteAsync(actualizarPedido, new
+            const string insertarAbono = """
+                insert into abono
+                (
+                    deuda_id,
+                    monto,
+                    fecha_abono
+                )
+                values
+                (
+                    @DeudaId,
+                    @Monto,
+                    @FechaAbono
+                );
+                """;
+
+            var insertado =
+                await _aromaseoLimpiezClient.connection.ExecuteAsync(
+                    insertarAbono,
+                    new
+                    {
+                        DeudaId = abono.PedidoId,
+                        Monto = abono.Monto,
+                        FechaAbono = DateTime.UtcNow
+                    },
+                    transaction);
+
+            if (insertado == 0)
             {
-                Estado = EstadoPedido.PAGADO.ToString(),
-                Id = abono.PedidoId 
+                await transaction.RollbackAsync();
+
+                return Result<string, int>.Failure(
+                    "No fue posible registrar el abono",
+                    500);
             }
-        );
-        
-        return Result<string, int>.Success("Abono subido exitosamente", 200);
+
+            const string actualizarEstado = """
+                update deuda
+                set estado = @Estado
+                where id = @Id;
+                """;
+
+            var actualizado =
+                await _aromaseoLimpiezClient.connection.ExecuteAsync(
+                    actualizarEstado,
+                    new
+                    {
+                        Estado = estadoPedido.ToString(),
+                        Id = abono.PedidoId
+                    },
+                    transaction);
+
+            if (actualizado == 0)
+            {
+                await transaction.RollbackAsync();
+
+                return Result<string, int>.Failure(
+                    "No fue posible actualizar el estado de la deuda",
+                    500);
+            }
+
+            await transaction.CommitAsync();
+
+            return Result<string, int>.Success(
+                "Abono registrado exitosamente",
+                200);
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
-    /// <summary>
-    /// Actulizar abono
-    /// <remarks>
-    /// 1. Si el abono es 0 o null se pondra valor total del pedido nuevamente
-    /// 2. Si el valor es mayor al total del pedido se enviara un error
-    /// 3. Si el valor es menor al total del pedido se actualizara el valor del abono
-    /// </remarks>
-    /// </summary>
-    /// <param name="abono"></param>
-    /// <returns></returns>
     public async Task<Result<string, int>> ActualizarAbono(Abono abono)
     {
-        
+        return Result<string, int>.Failure(
+            "Actualizar abonos no está implementado. Los abonos deben manejarse mediante edición directa del registro.",
+            501);
     }
 }

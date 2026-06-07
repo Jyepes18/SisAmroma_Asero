@@ -1,6 +1,6 @@
 ﻿namespace Models.Deudas
 {
-    public class Detalle_Deuda
+    public class Detalle_Pedido
     {
         public int DeudaId { get; set; }
         public string NombreProducto { get; set; }
